@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>输入、输出与诊断 · VMEC 手册</title>
+<meta name="description" content="输入、计算与 WOUT 一次可复现的平衡计算需要记录输入文件、外场来源、实际网格和终止状态。自由边界对照还要保证两次计算使用相同的线圈电流、MGRID 和边界诊断方法。 输入文件与物理量 输入 主要内容 input.* 的 &amp;INDATA NFP 、 MP">
+<link rel="canonical" href="https://yihui-l.github.io/VMEC-websites/Source-Code/io.html">
+<link rel="stylesheet" href="styles.css">
+<script defer src="docs-ui.js"></script>
+</head><body>
+<a class="skip-link" href="#main">跳到正文</a>
+<aside class="doc-sidebar sidebar" id="doc-sidebar" aria-label="手册目录">
+<div class="side-head"><a class="side-brand" href="../"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><g transform="rotate(-28 18 18)"><ellipse cx="18" cy="18" rx="16" ry="10"/><ellipse cx="18" cy="18" rx="12" ry="7.4"/><ellipse cx="18" cy="18" rx="8" ry="4.8"/></g></svg><span>VMEC<small>三维平衡手册</small></span></a>
+<form class="side-search" role="search" action="search.html" method="get"><input type="search" name="q" placeholder="搜索方程、参数或算例" aria-label="搜索全部文档" required></form></div>
+<nav class="side-toc" aria-label="全站目录"><section><h2><a href="./">源码知识</a></h2><ul><li><a href="physics.html">理想 MHD 与边界条件</a></li><li><a href="geometry.html">磁面坐标与谱表示</a></li><li><a href="numerics.html">离散、迭代与收敛</a></li><li><a href="io.html" aria-current="page">输入、输出与诊断</a></li></ul></section><section><h2><a href="changes.html">VMEC-lyh 改动</a></h2><ul><li><a href="changes.html">外场、收敛与派生量</a></li><li><a href="solver.html">预条件与种子重启</a></li><li><a href="parallel.html">CPU 并行与运行</a></li><li><a href="parameters.html">附加输入参数</a></li></ul></section><section><h2><a href="../VMEC-lyh-example/">算例</a></h2><ul><li><a href="../VMEC-lyh-example/">NCSX 自由边界设置</a></li><li><a href="../VMEC-lyh-example/#scalars">WOUT 标量与剖面</a></li><li><a href="../VMEC-lyh-example/#boundary">LCFS 边界复核</a></li><li><a href="../VMEC-lyh-example/#files">输入与结果下载</a></li></ul></section></nav></aside>
+<div class="doc-body" id="top"><div class="doc-sheet"><nav class="crumbs" aria-label="面包屑"><a href="../">手册首页</a> <span aria-hidden="true">/</span> 源码知识 <span aria-hidden="true">/</span> 输入、输出与诊断</nav>
+<main id="main" class="document"><h1>输入、计算与 WOUT</h1>
+<p>一次可复现的平衡计算需要记录输入文件、外场来源、实际网格和终止状态。自由边界对照还要保证两次计算使用相同的线圈电流、MGRID 和边界诊断方法。</p>
+<h2 id="input">输入文件与物理量</h2>
+<table><thead><tr><th>输入</th><th>主要内容</th></tr></thead><tbody>
+<tr><td><code>input.*</code> 的 <code>&amp;INDATA</code></td><td><code>NFP</code>、<code>MPOL</code>、<code>NTOR</code>、<code>NS_ARRAY</code> 指定对称周期与分辨率；<code>FTOL_ARRAY</code> 和迭代上限控制求解阶段。</td></tr>
+<tr><td>磁面边界与剖面</td><td>边界傅里叶系数、轴初值、<code>PHIEDGE</code> 和压强剖面。常规输入用 <code>NCURR</code> 选择指定旋转变换剖面或环向电流剖面。</td></tr>
+<tr><td>自由边界外场</td><td><code>LFREEB</code>、<code>MGRID_FILE</code> 和 <code>EXTCUR</code> 指定自由边界模式、外场网格与各线圈组权重。可先用 MAKEGRID 从线圈文件生成 MGRID，再运行 VMEC。</td></tr>
+</tbody></table>
+<h2 id="process">一次计算的依赖关系</h2>
+<ol><li>从输入确定磁通、剖面、模式和网格，初始化几何与磁轴。</li>
+<li>计算磁面几何、雅可比、磁场和变分残差。自由边界按求解阶段调用真空求解器。</li>
+<li>更新 R/Z/λ，在逐级网格上比较三个归一化残差与相应容差。</li>
+<li>根据日志、终止状态和最终网格核对收敛，再读取 WOUT 进行几何、剖面和场的后处理。</li></ol>
+<h2 id="output">WOUT 的读法</h2>
+<table><thead><tr><th>数据</th><th>使用要点</th></tr></thead><tbody>
+<tr><td><code>ier_flag</code>、<code>fsqr</code>、<code>fsqz</code>、<code>fsql</code></td><td>核对文件中的终止状态、三项残差和本级 FTOL；仅有 WOUT 文件本身不能证明该次运行已收敛。</td></tr>
+<tr><td><code>rmnc</code>、<code>zmns</code>、<code>lmns</code></td><td>R/Z 用全网格磁面，λ 输出在径向半网格。非仿星器对称情形还需相应的另一组正弦或余弦系数。</td></tr>
+<tr><td><code>iotaf</code>、<code>presf</code>、<code>pres</code>、<code>buco</code></td><td>前两者在全网格，后两者在半网格。比较电流剖面时区分局部电流密度和由环路积分得到的包围电流。</td></tr>
+<tr><td><code>bmnc</code>、<code>b0</code>、<code>volavgB</code></td><td>分别对应磁场强度的余弦谱、轴上参考磁场值和磁场的体积均方根 √⟨|B|²⟩<sub>V</sub>。比较场谱要对齐模式索引与径向位置。</td></tr>
+<tr><td><code>equif</code></td><td>由压强梯度、磁通导数和平均电流分量构造的归一化径向力平衡诊断。输出端点由内点外推；这一剖面与求解器三项平方和的统计口径不同。</td></tr>
+</tbody></table>
+<h2 id="compare">两个解怎样比较</h2>
+<p>先对齐输入、径向网格、角度约定和场周期，在同一采样点重建 LCFS 与磁轴，再比较 ι、压强、电流、磁场和 <code>equif</code>。自由边界的总压跳跃与 B<sub>n</sub> 还需说明真空场来源、边界取值、法向定义、采样密度与平均权重。<code>FEDGE</code>、总压跳跃和 B<sub>n</sub> 的量纲与构造各异，应分别列出。</p>
+</main>
+<footer class="doc-footer"><a href="../">VMEC 三维磁流体平衡手册</a> <a href="#top">返回顶部</a></footer></div></div>
+</body></html>

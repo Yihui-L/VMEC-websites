@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>磁面坐标与谱表示 · VMEC 手册</title>
+<meta name="description" content="磁面坐标与傅里叶谱 对通常的仿星器输入，以归一化环向磁通 s = Φ/Φ edge 标记磁面。s = 0 为磁轴，s = 1 为 LCFS。ζ 为几何环向角。VMEC 采用可调整的极向参数 θ 描述一个截面上的点。 重建 R/Z 几何 在仿星器对称情形，令">
+<link rel="canonical" href="https://yihui-l.github.io/VMEC-websites/Source-Code/geometry.html">
+<link rel="stylesheet" href="styles.css">
+<script defer src="docs-ui.js"></script>
+</head><body>
+<a class="skip-link" href="#main">跳到正文</a>
+<aside class="doc-sidebar sidebar" id="doc-sidebar" aria-label="手册目录">
+<div class="side-head"><a class="side-brand" href="../"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><g transform="rotate(-28 18 18)"><ellipse cx="18" cy="18" rx="16" ry="10"/><ellipse cx="18" cy="18" rx="12" ry="7.4"/><ellipse cx="18" cy="18" rx="8" ry="4.8"/></g></svg><span>VMEC<small>三维平衡手册</small></span></a>
+<form class="side-search" role="search" action="search.html" method="get"><input type="search" name="q" placeholder="搜索方程、参数或算例" aria-label="搜索全部文档" required></form></div>
+<nav class="side-toc" aria-label="全站目录"><section><h2><a href="./">源码知识</a></h2><ul><li><a href="physics.html">理想 MHD 与边界条件</a></li><li><a href="geometry.html" aria-current="page">磁面坐标与谱表示</a></li><li><a href="numerics.html">离散、迭代与收敛</a></li><li><a href="io.html">输入、输出与诊断</a></li></ul></section><section><h2><a href="changes.html">VMEC-lyh 改动</a></h2><ul><li><a href="changes.html">外场、收敛与派生量</a></li><li><a href="solver.html">预条件与种子重启</a></li><li><a href="parallel.html">CPU 并行与运行</a></li><li><a href="parameters.html">附加输入参数</a></li></ul></section><section><h2><a href="../VMEC-lyh-example/">算例</a></h2><ul><li><a href="../VMEC-lyh-example/">NCSX 自由边界设置</a></li><li><a href="../VMEC-lyh-example/#scalars">WOUT 标量与剖面</a></li><li><a href="../VMEC-lyh-example/#boundary">LCFS 边界复核</a></li><li><a href="../VMEC-lyh-example/#files">输入与结果下载</a></li></ul></section></nav></aside>
+<div class="doc-body" id="top"><div class="doc-sheet"><nav class="crumbs" aria-label="面包屑"><a href="../">手册首页</a> <span aria-hidden="true">/</span> 源码知识 <span aria-hidden="true">/</span> 磁面坐标与谱表示</nav>
+<main id="main" class="document"><h1>磁面坐标与傅里叶谱</h1>
+<p>对通常的仿星器输入，以归一化环向磁通 s = Φ/Φ<sub>edge</sub> 标记磁面。s = 0 为磁轴，s = 1 为 LCFS。ζ 为几何环向角。VMEC 采用可调整的极向参数 θ 描述一个截面上的点。</p>
+<h2 id="modes">重建 R/Z 几何</h2>
+<p>在仿星器对称情形，令 α<sub>mn</sub> = mθ − nN<sub>FP</sub>ζ，则</p>
+<p><strong>R = Σ R<sup>c</sup><sub>mn</sub>(s) cos α<sub>mn</sub>，Z = Σ Z<sup>s</sup><sub>mn</sub>(s) sin α<sub>mn</sub></strong>。</p>
+<p>非对称输入还需 R 的正弦项和 Z 的余弦项。求解谱覆盖 0 ≤ m &lt; MPOL 和 |n| ≤ NTOR；m = 0 的独立模只保留一侧。WOUT 的 <code>xn</code> 已含场周期数 NFP，以 <code>xm·θ − xn·ζ</code> 计算相位即可。</p>
+<h2 id="angles">谱凝聚与直磁力线角</h2>
+<table><thead><tr><th>量</th><th>作用</th><th>解读</th></tr></thead><tbody>
+<tr><td>VMEC 极向角 θ</td><td>给同一截面上的点排序。谱凝聚利用极向重参数化，抑制 R/Z 几何谱中的高阶极向权重。</td><td>WOUT 的 R/Z 系数按这一计算角输出。低阶谱较集中仍可伴随有限的高阶系数。</td></tr>
+<tr><td>λ 与 θ* = θ + λ</td><td>沿磁力线有 dθ*/dζ = ι(s)。λ 随磁面和两个角度变化，补偿几何角与直磁力线角的差别。</td><td>按 WOUT 原生 θ 重建几何时直接使用 R/Z 系数。按指定 θ* 取点，则需反求 θ。</td></tr>
+<tr><td>Boozer 坐标</td><td>除磁力线变直外，还要求磁场的两个切向协变分量是磁面函数。</td><td>得到完整的 Boozer 角通常还需变换两个角，并将目标物理量重新展开。</td></tr>
+</tbody></table>
+<h2 id="field">λ 如何进入磁场</h2>
+<p>以 Φ、χ 表示除以 2π 后的环、极向磁通，撇号表示对 s 求导，√g 为有向坐标雅可比。VMEC 的切向逆变场满足</p>
+<p><strong>√g B<sup>θ</sup> = χ′ − Φ′ ∂<sub>ζ</sub>λ，√g B<sup>ζ</sup> = Φ′(1 + ∂<sub>θ</sub>λ)</strong>。</p>
+<p>λ 随 R/Z 一起参与变分求解。前式同时给出 ι = χ′/Φ′ 及直磁力线性质。谱凝聚选择便于表示几何的 θ，两种作用由同一磁面的重参数化自由度联系。</p>
+<h2 id="nyquist">求解谱与派生量的输出谱</h2>
+<p>R/Z 和 λ 的求解模使用 <code>xm</code>、<code>xn</code>。|B|、雅可比和磁场分量由求解变量及其导数构造，乘积和度量运算可以产生更高谐波。启用 Nyquist 输出时，输出模表取决于极向和环向采样点数，并至少覆盖求解谱。读取派生量应按文件所配的 <code>xm_nyq</code>、<code>xn_nyq</code>，逐个确认相位和数组维度。</p>
+</main>
+<footer class="doc-footer"><a href="../">VMEC 三维磁流体平衡手册</a> <a href="#top">返回顶部</a></footer></div></div>
+</body></html>
