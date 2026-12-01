@@ -1,6 +1,6 @@
 # VMEC-lyh 改动说明
 
-VMEC2000 · 三维磁流体平衡
+[统一手册首页](https://yihui-l.github.io/VMEC-websites/) · [在线改动记录](https://yihui-l.github.io/VMEC-websites/Source-Code/changes.html) · [附加输入参数](https://yihui-l.github.io/VMEC-websites/Source-Code/parameters.html)
 
 原版 VMEC2000 对应 STELLOPT 提交 `780f5db`。本仓库的 `Source-Code/VMEC-lyh/` 保存维护版源码。本页按功能列出当前 VMEC-lyh 相对原版的全部改动。[原版源码](https://github.com/PrincetonUniversity/STELLOPT/tree/780f5db557eacc7ca1160f4ca5a10a80922e4f26/VMEC2000) · [VMEC-lyh 源码](https://github.com/Yihui-L/VMEC-websites/tree/main/Source-Code/VMEC-lyh)
 

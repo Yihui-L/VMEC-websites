@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>外场、收敛与派生量 · VMEC 手册</title>
+<meta name="description" content="外场、收敛与派生量 自由边界求解依赖线圈外场和真空更新。以下条目说明维护版如何读取外场、验收候选平衡，以及计算端点和电流谱。 预条件与种子重启 GMRES 启动条件、试步验收与 WOUT 重启。 CPU 并行与运行 MPI 与 OpenMP、资源配置和运行">
+<link rel="canonical" href="https://yihui-l.github.io/VMEC-websites/Source-Code/changes.html">
+<link rel="stylesheet" href="styles.css">
+<script defer src="docs-ui.js"></script>
+</head><body>
+<a class="skip-link" href="#main">跳到正文</a>
+<aside class="doc-sidebar sidebar" id="doc-sidebar" aria-label="手册目录">
+<div class="side-head"><a class="side-brand" href="../"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><g transform="rotate(-28 18 18)"><ellipse cx="18" cy="18" rx="16" ry="10"/><ellipse cx="18" cy="18" rx="12" ry="7.4"/><ellipse cx="18" cy="18" rx="8" ry="4.8"/></g></svg><span>VMEC<small>三维平衡手册</small></span></a>
+<form class="side-search" role="search" action="search.html" method="get"><input type="search" name="q" placeholder="搜索方程、参数或算例" aria-label="搜索全部文档" required></form></div>
+<nav class="side-toc" aria-label="全站目录"><section><h2><a href="./">源码知识</a></h2><ul><li><a href="physics.html">理想 MHD 与边界条件</a></li><li><a href="geometry.html">磁面坐标与谱表示</a></li><li><a href="numerics.html">离散、迭代与收敛</a></li><li><a href="io.html">输入、输出与诊断</a></li></ul></section><section><h2><a href="changes.html">VMEC-lyh 改动</a></h2><ul><li><a href="changes.html" aria-current="page">外场、收敛与派生量</a></li><li><a href="solver.html">预条件与种子重启</a></li><li><a href="parallel.html">CPU 并行与运行</a></li><li><a href="parameters.html">附加输入参数</a></li></ul></section><section><h2><a href="../VMEC-lyh-example/">算例</a></h2><ul><li><a href="../VMEC-lyh-example/">NCSX 自由边界设置</a></li><li><a href="../VMEC-lyh-example/#scalars">WOUT 标量与剖面</a></li><li><a href="../VMEC-lyh-example/#boundary">LCFS 边界复核</a></li><li><a href="../VMEC-lyh-example/#files">输入与结果下载</a></li></ul></section></nav></aside>
+<div class="doc-body" id="top"><div class="doc-sheet"><nav class="crumbs" aria-label="面包屑"><a href="../">手册首页</a> <span aria-hidden="true">/</span> VMEC-lyh 改动 <span aria-hidden="true">/</span> 外场、收敛与派生量</nav>
+<main id="main" class="document"><header class="cover"><h1>外场、收敛与派生量</h1><p>自由边界求解依赖线圈外场和真空更新。以下条目说明维护版如何读取外场、验收候选平衡，以及计算端点和电流谱。</p></header><dl class="reading-list"><div><dt><a href="solver.html">预条件与种子重启</a></dt><dd>GMRES 启动条件、试步验收与 WOUT 重启。</dd></div><div><dt><a href="parallel.html">CPU 并行与运行</a></dt><dd>MPI 与 OpenMP、资源配置和运行计时。</dd></div><div><dt><a href="parameters.html">附加输入参数</a></dt><dd>五个可选控制项的取值和默认行为。</dd></div></dl><nav class="doc-toc" aria-label="本页目录"><p class="toc-label">本页目录</p><ul><li><a href="#mgrid">MGRID 缓存与 MPI 读入</a></li><li><a href="#vacuum-update">自由边界真空场更新间隔</a></li><li><a href="#convergence">FTOL 与平衡输出</a></li><li><a href="#flux-endpoints">磁通和旋转变换的径向端点</a></li><li><a href="#current-spectrum">currvmns 径向差分索引</a></li></ul></nav><section class="topic" id="mgrid" aria-labelledby="title-mgrid">
+<h2 id="title-mgrid">MGRID 缓存与 MPI 读入</h2>
+<ul>
+<li><strong>缓存文件身份。</strong> 缓存同时核对 MGRID 实际读取路径、<code>EXTCUR</code>、<code>NFP</code>、环向采样点数 <code>NV</code> 及诊断配置。Linux 构建比较文件的设备、inode、大小及纳秒级修改时间和状态变更时间，识别同路径覆盖或替换。读取前后身份均可确认且一致时才登记缓存。身份无法确认时重新读取。命中时恢复线圈数量、网格模式与诊断计数。 </li>
+<li><strong>MPI 缓存和共享外场。</strong> 求解通信器内所有秩均命中时才复用缓存，MPI 缓存也核对参与组与秩顺序。同组的新通信器可复用缓存。二进制和 NetCDF 读入按阶段同步错误，共享内存区由组内首秩初始化。广播前为线圈元数据分配空间。</li>
+<li><strong>私有数组和共享窗口。</strong> 无通信器的读取使用私有数组，MPI 读取使用共享窗口，两者可以在同一进程切换。共享窗口按其分配组集体释放。如果新 MPI 组未覆盖原窗口的成员，读取返回状态 9，可先由原组集体释放后再切换。 </li>
+<li><strong>输入校验。</strong> 读入时检查网格维度、场周期、环向采样相容性和线圈场数组。NetCDF 数值读入检查非有限值和缺失值标记。只有完整读入并通过检查的数据才能复用。</li>
+<li><strong>输入错误返回。</strong> 缺失、损坏或与输入不相容的 MGRID 会使自由边界求解以状态 9 结束。本次求解不会生成 WOUT。MPI 各秩共同返回错误，连续算例之间也应用同一规则。 </li>
+<li><strong>运行时网格覆盖。</strong> NESTOR 检查实际插值点的 LCFS 位置。越出 MGRID 的 R/Z 范围时以状态 20 结束，避免用网格边缘场替代越界点的场并输出平衡。NCSX 裁切网格在单秩和双 MPI 秩均复现了该错误返回。 </li>
+</ul>
+</section>
+<section class="topic" id="vacuum-update" aria-labelledby="title-vacuum-update">
+<h2 id="title-vacuum-update">自由边界真空场更新间隔</h2>
+<ul>
+<li><strong>原版行为。</strong> 自由边界求解中的 <code>NVACSKIP</code> 控制两次完整真空场更新之间的迭代间隔。原版串行和并行 <code>funct3d</code> 各有一个只在首次使用时初始化的 <code>nvskip0</code>。同一进程读入新算例后，自适应更新间隔仍可能被上个算例的下限限制。</li>
+<li><strong>修法。</strong> 串行和并行路径共用同一个 <code>nvskip0</code>，每次读入新算例时根据当前输入重置。<code>NVACSKIP</code> 非正时仍先按原有规则取 <code>NFP</code>，下限至少为 1。同一算例续算或切换径向网格时沿用该下限，自适应更新逻辑继续生效。</li>
+</ul>
+</section>
+<section class="topic" id="convergence" aria-labelledby="title-convergence">
+<h2 id="title-convergence">FTOL 与平衡输出</h2>
+<ul>
+<li><strong>容差优先级。</strong> 全部为零的 <code>FTOL_ARRAY</code> 表示按 <code>FTOL</code> 生成容差。<code>FTOL</code> 须为有限正数，单阶段直接使用它，多阶段从 <code>1e-8</code> 按几何序列过渡到它。显式 <code>FTOL_ARRAY</code> 的每个有效阶段须有有限正容差。<code>NS_ARRAY</code> 的有效阶段须连续、非递减且 <code>NS&gt;=3</code>，允许同一分辨率重复求解。省略 <code>NS_ARRAY</code> 时沿用 <code>NSIN</code> 入口。WOUT 的 <code>ftolv</code> 记录实际采用的阶段容差。 </li>
+<li><strong>平衡输出资格。</strong> 标准 WOUT 及相应的平衡输出要求原生求解成功，当前阶段的 <code>fsqr</code>、<code>fsqz</code>、<code>fsql</code> 有限、非负且均满足 <code>ftolv</code>。自由边界在当前候选几何上强制刷新完整真空场和力归一化，再按同一原生判据复验。 </li>
+<li><strong>原子发布和旧结果归档。</strong> 正式输出先写入同目录临时文件，成功关闭后通过重命名发布。先发布相应诊断，最后发布标准 NetCDF WOUT。发布中途失败时清理本轮已发布文件。开始新求解前将已有同名结果移到 <code>wout_&lt;算例&gt;.previous.&lt;随机串&gt;.nc</code> 等归档路径，避免将旧结果误读为本次结果。 </li>
+<li><strong>常用失败状态。</strong> 命令行返回非零状态。<code>2</code> 表示未达收敛要求，<code>5</code> 表示输入或运行配置不合法，<code>9</code> 表示 MGRID 读入失败，<code>20</code> 表示真空场覆盖或求解失败，<code>21</code> 表示输出归档、写入或发布失败。失败时不签发本轮平衡。 </li>
+<li><strong>串行 m=1 力缩放。</strong> 原版 <code>scale_m1</code> 将含额外存储点的 <code>NS+1</code> 长度系数整列赋给长度为 <code>NS</code> 的缩放数组，在开启数组检查时会触发维度错误。现在仅使用有效径向点 <code>1:NS</code>，与 MPI 路径的作用范围及原缩放公式一致。 </li>
+</ul>
+</section>
+<section class="topic" id="flux-endpoints" aria-labelledby="title-flux-endpoints">
+<h2 id="title-flux-endpoints">磁通和旋转变换的径向端点</h2>
+<ul>
+<li><strong>原版行为。</strong> 并行例程先把径向索引裁剪到内部网格 <code>2:ns-1</code>，随后用裁剪后的索引判断是否应更新旋转变换 <code>iotaf</code> 的磁轴和边界值，以及极向磁通径向导数 <code>chipf</code> 的边界值。这些分支无法进入。<code>chipf</code> 的轴值另有分支，但首进程的径向分区过短时会退化为直接使用单个半网格值。</li>
+<li><strong>修法。</strong> 改用 <code>tlglob == 1</code> 与 <code>trglob == ns</code> 判断磁轴和最外闭合磁面（LCFS）的所属进程。各端点按串行定义，以最近和次近两个半网格值分别乘以 <code>3/2</code> 与 <code>-1/2</code> 作线性外推。<code>LRFP</code> 分支对 <code>1/iota</code> 外推后再取倒数。</li>
+<li><strong>对 <code>wout</code> 的影响。</strong> 原版标准 <code>wout</code> 在写出前已通过串行后处理重建 <code>iotaf</code> 和 <code>chipf</code>，其端点已按串行公式计算。这项修复使并行阶段直接读取全网格端点时也获得同样定义的值。</li>
+
+</ul>
+</section>
+<section class="topic" id="current-spectrum" aria-labelledby="title-current-spectrum">
+<h2 id="title-current-spectrum"><code>currvmns</code> 径向差分索引</h2>
+<ul>
+<li><strong>触发条件。</strong> <code>LASYM</code> 启用时，后处理为 Nyquist 谱中的奇数极向模 <code>m</code> 计算 <code>currvmns</code>，即雅可比加权环向电流的正弦谱。构造全网格上的径向导数时，左右两个半网格的协变极向磁场系数 <code>B_u</code> 应分别使用本点的径向因子 <code>shalf</code> 归一化。</li>
+<li><strong>修法。</strong> 原版两项都除以右侧的 <code>shalf(js+1)</code>。左侧项 <code>bu0</code> 改为 <code>bsubumns_(:,js)/shalf(js)</code>，右侧项 <code>bu1</code> 仍使用 <code>shalf(js+1)</code>。</li>
+<li><strong>影响范围。</strong> 修正奇数 <code>m</code> 的内部电流谱及由这些值外推的相关端点。该差分在输出电流的后处理中执行。</li>
+</ul>
+</section>
+</main>
+<footer class="doc-footer"><a href="../">VMEC 三维磁流体平衡手册</a> <a href="#top">返回顶部</a></footer></div></div>
+</body></html>

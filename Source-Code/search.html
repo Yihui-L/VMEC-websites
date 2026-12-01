@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>站内搜索 · VMEC 手册</title>
+<meta name="description" content="站内搜索 可按物理量、输入变量或算例名称检索本手册。 关键词 站内搜索需要启用 JavaScript。可通过目录打开各章节。">
+<link rel="canonical" href="https://yihui-l.github.io/VMEC-websites/Source-Code/search.html">
+<link rel="stylesheet" href="styles.css">
+<script defer src="search-index.js"></script>
+<script defer src="docs-ui.js"></script>
+</head><body>
+<a class="skip-link" href="#main">跳到正文</a>
+<aside class="doc-sidebar sidebar" id="doc-sidebar" aria-label="手册目录">
+<div class="side-head"><a class="side-brand" href="../"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><g transform="rotate(-28 18 18)"><ellipse cx="18" cy="18" rx="16" ry="10"/><ellipse cx="18" cy="18" rx="12" ry="7.4"/><ellipse cx="18" cy="18" rx="8" ry="4.8"/></g></svg><span>VMEC<small>三维平衡手册</small></span></a>
+<form class="side-search" role="search" action="search.html" method="get"><input type="search" name="q" placeholder="搜索方程、参数或算例" aria-label="搜索全部文档" required></form></div>
+<nav class="side-toc" aria-label="全站目录"><section><h2><a href="./">源码知识</a></h2><ul><li><a href="physics.html">理想 MHD 与边界条件</a></li><li><a href="geometry.html">磁面坐标与谱表示</a></li><li><a href="numerics.html">离散、迭代与收敛</a></li><li><a href="io.html">输入、输出与诊断</a></li></ul></section><section><h2><a href="changes.html">VMEC-lyh 改动</a></h2><ul><li><a href="changes.html">外场、收敛与派生量</a></li><li><a href="solver.html">预条件与种子重启</a></li><li><a href="parallel.html">CPU 并行与运行</a></li><li><a href="parameters.html">附加输入参数</a></li></ul></section><section><h2><a href="../VMEC-lyh-example/">算例</a></h2><ul><li><a href="../VMEC-lyh-example/">NCSX 自由边界设置</a></li><li><a href="../VMEC-lyh-example/#scalars">WOUT 标量与剖面</a></li><li><a href="../VMEC-lyh-example/#boundary">LCFS 边界复核</a></li><li><a href="../VMEC-lyh-example/#files">输入与结果下载</a></li></ul></section></nav></aside>
+<div class="doc-body" id="top"><div class="doc-sheet"><nav class="crumbs" aria-label="面包屑"><a href="../">手册首页</a> <span aria-hidden="true">/</span> 站内搜索</nav>
+<main id="main" class="document"><header class="cover"><h1>站内搜索</h1><p>可按物理量、输入变量或算例名称检索本手册。</p></header><form id="doc-search" class="toolbar" role="search"><label for="search-term">关键词</label><input type="search" id="search-term" name="q" placeholder="例如 iotaf 或 MGRID"></form>
+<p id="doc-search-status" role="status"></p><ul class="search-items" id="doc-search-items"></ul><noscript>站内搜索需要启用 JavaScript。可通过目录打开各章节。</noscript></main>
+<footer class="doc-footer"><a href="../">VMEC 三维磁流体平衡手册</a> <a href="#top">返回顶部</a></footer></div></div>
+</body></html>

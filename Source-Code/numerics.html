@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>离散、迭代与收敛 · VMEC 手册</title>
+<meta name="description" content="数值迭代与收敛 原版 VMEC 的常规求解器在两个角向采用傅里叶展开，径向采用交错网格差分。未知量是各径向位置的 R/Z/λ 模系数。每次从当前几何构造磁场与变分力，再用预条件和阻尼迭代更新这些系数。 从输入边界到细网格 初始磁面。 常规冷启动从磁轴和输入">
+<link rel="canonical" href="https://yihui-l.github.io/VMEC-websites/Source-Code/numerics.html">
+<link rel="stylesheet" href="styles.css">
+<script defer src="docs-ui.js"></script>
+</head><body>
+<a class="skip-link" href="#main">跳到正文</a>
+<aside class="doc-sidebar sidebar" id="doc-sidebar" aria-label="手册目录">
+<div class="side-head"><a class="side-brand" href="../"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><g transform="rotate(-28 18 18)"><ellipse cx="18" cy="18" rx="16" ry="10"/><ellipse cx="18" cy="18" rx="12" ry="7.4"/><ellipse cx="18" cy="18" rx="8" ry="4.8"/></g></svg><span>VMEC<small>三维平衡手册</small></span></a>
+<form class="side-search" role="search" action="search.html" method="get"><input type="search" name="q" placeholder="搜索方程、参数或算例" aria-label="搜索全部文档" required></form></div>
+<nav class="side-toc" aria-label="全站目录"><section><h2><a href="./">源码知识</a></h2><ul><li><a href="physics.html">理想 MHD 与边界条件</a></li><li><a href="geometry.html">磁面坐标与谱表示</a></li><li><a href="numerics.html" aria-current="page">离散、迭代与收敛</a></li><li><a href="io.html">输入、输出与诊断</a></li></ul></section><section><h2><a href="changes.html">VMEC-lyh 改动</a></h2><ul><li><a href="changes.html">外场、收敛与派生量</a></li><li><a href="solver.html">预条件与种子重启</a></li><li><a href="parallel.html">CPU 并行与运行</a></li><li><a href="parameters.html">附加输入参数</a></li></ul></section><section><h2><a href="../VMEC-lyh-example/">算例</a></h2><ul><li><a href="../VMEC-lyh-example/">NCSX 自由边界设置</a></li><li><a href="../VMEC-lyh-example/#scalars">WOUT 标量与剖面</a></li><li><a href="../VMEC-lyh-example/#boundary">LCFS 边界复核</a></li><li><a href="../VMEC-lyh-example/#files">输入与结果下载</a></li></ul></section></nav></aside>
+<div class="doc-body" id="top"><div class="doc-sheet"><nav class="crumbs" aria-label="面包屑"><a href="../">手册首页</a> <span aria-hidden="true">/</span> 源码知识 <span aria-hidden="true">/</span> 离散、迭代与收敛</nav>
+<main id="main" class="document"><h1>数值迭代与收敛</h1>
+<p>原版 VMEC 的常规求解器在两个角向采用傅里叶展开，径向采用交错网格差分。未知量是各径向位置的 R/Z/λ 模系数。每次从当前几何构造磁场与变分力，再用预条件和阻尼迭代更新这些系数。</p>
+<h2 id="initial">从输入边界到细网格</h2>
+<ol><li><strong>初始磁面。</strong>常规冷启动从磁轴和输入边界构造内部 R/Z。m = 0 分量在轴和边界之间按 s 加权；m &gt; 0 用 (√s)<sup>m</sup> 从边界向内缩放，以满足近轴正则性。</li>
+<li><strong>网格递进。</strong><code>NS_ARRAY</code> 给出各级径向点数。切换到更细网格时，将上一层保存的近似解插值到新网格作为初值，再在新网格上求平衡。</li>
+<li><strong>独立迭代。</strong>插值提供起点。随后内部磁面和允许移动的磁轴模均参与迭代。固定边界固定 LCFS 的 R/Z；自由边界还更新可以变化的边界模。</li></ol>
+<h2 id="iteration">预条件阻尼迭代</h2>
+<p>把 R/Z/λ 的系数记为向量 x，F 为与其对应的离散变分力。常规算法可概括为伪时间方程 <strong>d²x/dτ² + ν dx/dτ = P<sup>−1</sup>F(x)</strong>。预条件算子 P 改善不同模和径向尺度的数值响应，阻尼与步长控制抑制振荡。自由边界在相应阶段加入真空侧压力的作用。</p>
+<h2 id="criteria">三个原生停止指标</h2>
+<table><thead><tr><th>指标</th><th>求和对象</th><th>物理含义</th></tr></thead><tbody>
+<tr><td>FSQR</td><td>R 通道离散力系数的归一化平方和</td><td>R 方向几何变化对应的变分力</td></tr>
+<tr><td>FSQZ</td><td>Z 通道离散力系数的归一化平方和</td><td>Z 方向几何变化对应的变分力</td></tr>
+<tr><td>FSQL</td><td>λ 通道离散力系数的归一化平方和</td><td>λ 的磁场变分方程，关联电流穿过磁面的分量 J · ∇s</td></tr>
+</tbody></table>
+<p>停止条件为 <strong>max(FSQR, FSQZ, FSQL) ≤ FTOL<sub>当前网格</sub></strong>。三项使用各自的归一化，均在预条件之前统计；FTOL 是输入给定的门槛。多个网格时显式填写逐级 <code>FTOL_ARRAY</code> 可明确各阶段要求。</p>
+<h2 id="edge">LCFS 如何计入</h2>
+<p>R/Z 通常只累加到倒数第二个径向网格点。若当前迭代编号距该段起点不足 50 步，且上次 FSQR + FSQZ &lt; 10<sup>−6</sup>，代码临时把 LCFS 纳入 R/Z 求和。λ 的求和有独立范围，不经过这一 R/Z 边界开关。</p>
+<p><strong>FEDGE</strong> 单独统计 LCFS 上 R 与 Z 的归一化离散力平方和。检查自由边界物理质量时，还可在同一 LCFS 完整刷新真空，分别报告总压跳跃和真空总场法向分量的 RMS、峰值及采样规则。三项原生指标达到 FTOL，并没有为这些边界量规定同一阈值。</p>
+</main>
+<footer class="doc-footer"><a href="../">VMEC 三维磁流体平衡手册</a> <a href="#top">返回顶部</a></footer></div></div>
+</body></html>
